@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Adaptive Cardiology Care Dashboard</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Segoe+UI:400,700">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #f4f4f9;
+      color: #333;
+    }
+    header {
+      background-color: #1e3d59;
+      color: white;
+      padding: 20px;
+      text-align: center;
+    }
+    main {
+      padding: 20px;
+      max-width: 1000px;
+      margin: auto;
+    }
+    footer {
+      background-color: #1e3d59;
+      color: white;
+      text-align: center;
+      padding: 10px;
+      margin-top: 20px;
+    }
+    .input-section, .display-section, .chart-section, .summary-section {
+      background-color: #fff;
+      padding: 15px;
+      border-radius: 10px;
+      margin-bottom: 20px;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.1);
+    }
+    .input-section label {
+      margin-right: 5px;
+      font-weight: bold;
+    }
+    .input-section input, .input-section select, .input-section button {
+      margin-right: 10px;
+      margin-bottom: 10px;
+      padding: 5px 10px;
+      border-radius: 5px;
+      border: 1px solid #ccc;
+      font-size: 1rem;
+    }
+    .input-section button {
+      background-color: #ff6f61;
+      color: white;
+      border: none;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    .input-section button:hover {
+      background-color: #e65b50;
+    }
+    .display-section {
+      font-size: 1.1rem;
+      text-align: center;
+    }
+    .heartbeat-container {
+      display: flex;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+    .heartbeat {
+      width: 40px;
+      height: 40px;
+      background-color: red;
+      border-radius: 50%;
+      animation: beat 1s infinite;
+    }
+    @keyframes beat {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.3); }
+    }
+    .alert {
+      margin-top: 10px;
+      padding: 10px;
+      border-radius: 6px;
+      background-color: #c8f7c5;
+      color: #155724;
+      font-weight: bold;
+    }
+    .alert.warning {
+      background-color: #fff3cd;
+      color: #856404;
+    }
+    .alert.danger {
+      background-color: #f8d7da;
+      color: #721c24;
+    }
+    .chart-section h2 {
+      text-align: center;
+      margin-bottom: 10px;
+    }
+    canvas {
+      display: block;
+      max-width: 100%;
+      margin: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      padding: 8px 12px;
+      text-align: center;
+      border-bottom: 1px solid #ccc;
+    }
+    th {
+      background-color: #1e3d59;
+      color: white;
+    }
+    tr:nth-child(even) {
+      background-color: #f2f2f2;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Adaptive Cardiology Care Dashboard</h1>
+  </header>
+
+  <main>
+    <section class="input-section">
+      <h2>Patient Vitals</h2>
+      <label for="patientSelect">Select Patient: </label>
+      <select id="patientSelect">
+        <option value="Alice">Alice</option>
+        <option value="Bob">Bob</option>
+        <option value="Charlie">Charlie</option>
+        <option value="David">David</option>
+      </select>
+      <br><br>
+      <label for="heartInput">Heart Rate (bpm): </label>
+      <input type="number" id="heartInput" min="30" max="200" placeholder="e.g. 72">
+      <label for="systolicInput">Systolic (mmHg): </label>
+      <input type="number" id="systolicInput" min="80" max="200" placeholder="e.g. 120">
+      <label for="diastolicInput">Diastolic (mmHg): </label>
+      <input type="number" id="diastolicInput" min="50" max="120" placeholder="e.g. 80">
+      <button id="updateBtn">Update Vitals</button>
+    </section>
+
+    <section class="display-section">
+      <h2>Patient Status</h2>
+      <div class="heartbeat-container">
+        <div class="heartbeat" id="heartbeat"></div>
+      </div>
+      <p>Current Heart Rate: <span id="currentHeart">--</span> bpm</p>
+      <p>Current BP: <span id="currentBP">-- / --</span> mmHg</p>
+      <div id="alertBox" class="alert">Status: Waiting for input...</div>
+    </section>
+
+    <section class="chart-section">
+      <h2>Heart Rate Trend</h2>
+      <canvas id="heartChart" width="600" height="300"></canvas>
+      <h2>Blood Pressure Trend</h2>
+      <canvas id="bpChart" width="600" height="300"></canvas>
+    </section>
+
+    <section class="summary-section">
+      <h2>Patient Summary</h2>
+      <table id="patientTable">
+        <thead>
+          <tr>
+            <th>Patient</th>
+            <th>Heart Rate (bpm)</th>
+            <th>BP (mmHg)</th>
+            <th>Status</th>
+          </tr>
+        </thead>
+        <tbody></tbody>
+      </table> 
+    </section>
+  </main>
+
+  <footer>
+    <p>© 2025 Adaptive Cardiology Care</p>
+  </footer>
+
+  <script>
+    const patientSelect = document.getElementById("patientSelect");
+    const heartInput = document.getElementById("heartInput");
+    const systolicInput = document.getElementById("systolicInput");
+    const diastolicInput = document.getElementById("diastolicInput");
+    const updateBtn = document.getElementById("updateBtn");
+    const currentHeart = document.getElementById("currentHeart");
+    const currentBP = document.getElementById("currentBP");
+    const alertBox = document.getElementById("alertBox");
+    const heartbeat = document.getElementById("heartbeat");
+    const patientTableBody = document.querySelector("#patientTable tbody");
+
+    const ctxHeart = document.getElementById("heartChart").getContext("2d");
+    const ctxBP = document.getElementById("bpChart").getContext("2d");
+
+    const patients = {
+      "Alice": { heartData: [], bpData: [], labels: [], status: "Stable" },
+      "Bob": { heartData: [], bpData: [], labels: [], status: "Stable" },
+      "Charlie": { heartData: [], bpData: [], labels: [], status: "Stable" },
+      "David": { heartData: [], bpData: [], labels: [], status: "Stable" }
+    };
+
+    const heartChart = new Chart(ctxHeart, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [{
+          label: "Heart Rate (BPM)",
+          data: [],
+          borderColor: "#28a745",
+          backgroundColor: "rgba(40,167,69,0.2)",
+          fill: true,
+          tension: 0.3,
+          pointRadius: 0
+        }]
+      },
+      options: {
+        responsive: true,
+        animation: false,
+        scales: {
+          y: { beginAtZero: false, min: 30, max: 200 }
+        },
+        plugins: { legend: { display: true } }
+      }
+    });
+
+    const bpChart = new Chart(ctxBP, {
+      type: 'line',
+      data: {
+        labels: [],
+        datasets: [
+          { label: "Systolic BP", data: [], borderColor: "#0077b6", backgroundColor: "rgba(0,119,182,0.2)", fill: false, tension: 0.3, pointRadius: 0 },
+          { label: "Diastolic BP", data: [], borderColor: "#f4a261", backgroundColor: "rgba(244,162,97,0.2)", fill: false, tension: 0.3, pointRadius: 0 }
+        ]
+      },
+      options: {
+        responsive: true,
+        animation: false,
+        scales: {
+          y: { beginAtZero: false, min: 40, max: 200 }
+        },
+        plugins: { legend: { display: true } }
+      }
+    });
+
+    function updatePatientTable() {
+      patientTableBody.innerHTML = "";
+      for (let name in patients) {
+        const patient = patients[name];
+        const lastHeart = patient.heartData.slice(-1)[0] ?? "--";
+        const lastBP = patient.bpData.slice(-1)[0];
+        const bpText = lastBP ? `${lastBP.sys} / ${lastBP.dia}` : "-- / --";
+        const row = document.createElement("tr");
+        row.innerHTML = `<td>${name}</td><td>${lastHeart}</td><td>${bpText}</td><td>${patient.status}</td>`;
+        patientTableBody.appendChild(row);
+      }
+    }
+
+    function updateHeartbeatAnimation(heartRate) {
+      if (!heartRate || heartRate <= 0) return;
+      const interval = 60 / heartRate; // seconds per beat
+      heartbeat.style.animationDuration = `${interval}s`;
+    }
+
+    function clampValue(v, min, max) {
+      return Math.max(min, Math.min(max, v));
+    }
+
+    function computeStatus(heart, sys, dia) {
+      if (heart > 110 || sys > 140 || dia > 90) return "Critical";
+      if (heart > 95 || sys > 130 || dia > 85) return "Warning";
+      return "Stable";
+    }
+
+    function updateVitals(patientName, heart, sys, dia) {
+      // validate and clamp
+      heart = Number(heart);
+      sys = Number(sys);
+      dia = Number(dia);
+      if (isNaN(heart) || isNaN(sys) || isNaN(dia)) return;
+
+      heart = clampValue(heart, 30, 200);
+      sys = clampValue(sys, 40, 250);
+      dia = clampValue(dia, 20, 150);
+
+      const now = new Date().toLocaleTimeString();
+      const patient = patients[patientName];
+
+      patient.labels.push(now);
+      patient.heartData.push(heart);
+      patient.bpData.push({ sys, dia });
+
+      // keep last 20 points
+      if (patient.heartData.length > 20) {
+        patient.heartData.shift();
+        patient.bpData.shift();
+        patient.labels.shift();
+      }
+
+      currentHeart.textContent = heart;
+      currentBP.textContent = `${sys} / ${dia}`;
+      updateHeartbeatAnimation(heart);
+
+      const status = computeStatus(heart, sys, dia);
+      let alertClass = "alert";
+      if (status === "Warning") alertClass = "alert warning";
+      if (status === "Critical") alertClass = "alert danger";
+
+      alertBox.textContent = `Status: ${status}`;
+      alertBox.className = alertClass;
+      patient.status = status;
+
+      // update charts for this patient
+      heartChart.data.labels = patient.labels;
+      heartChart.data.datasets[0].data = patient.heartData;
+      // color line based on status
+      heartChart.data.datasets[0].borderColor = status === "Stable" ? "#28a745" : status === "Warning" ? "#ffc107" : "#dc3545";
+      heartChart.update();
+
+      bpChart.data.labels = patient.labels;
+      bpChart.data.datasets[0].data = patient.bpData.map(d => d.sys);
+      bpChart.data.datasets[1].data = patient.bpData.map(d => d.dia);
+      bpChart.update();
+
+      updatePatientTable();
+    }
+
+    // Manual Update
+    updateBtn.addEventListener("click", () => {
+      const patientName = patientSelect.value;
+      const heart = Number(heartInput.value);
+      const sys = Number(systolicInput.value);
+      const dia = Number(diastolicInput.value);
+      if (!heart || !sys || !dia) {
+        alert("Please enter all vital signs.");
+        return;
+      }
+      updateVitals(patientName, heart, sys, dia);
+      heartInput.value = "";
+      systolicInput.value = "";
+      diastolicInput.value = "";
+    });
+
+    // Live Simulation (auto-updating graphs). Runs for the currently selected patient.
+    const SIM_INTERVAL_MS = 3000;
+    let simTimer = setInterval(() => {
+      const patientName = patientSelect.value;
+      // create a realistic-ish fluctuation around a baseline that depends on patient
+      const baseline = { Alice: 75, Bob: 82, Charlie: 70, David: 78 }[patientName] ?? 75;
+      const heart = Math.round(baseline + (Math.random() - 0.5) * 20); // baseline +/- 10
+      const sys = Math.round(115 + (Math.random() - 0.5) * 30);
+      const dia = Math.round(75 + (Math.random() - 0.5) * 12);
+      updateVitals(patientName, heart, sys, dia);
+    }, SIM_INTERVAL_MS);
+
+    // initialize table
+    updatePatientTable();
+  </script>
+</body>
+</html>
